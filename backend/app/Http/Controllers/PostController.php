@@ -63,7 +63,6 @@ class PostController extends Controller
         if ($post->user_id !== $request->user()->id) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
-
         Storage::disk('public')->delete($post->image_path);
         $post->delete();
 

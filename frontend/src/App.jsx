@@ -1,54 +1,43 @@
-import { useState } from 'react'
-import { useAuthSession } from './hooks/useAuthSession'
+import React, { useEffect, useState } from 'react'
+import './App.css'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import PostsPage from './pages/PostsPage'
-import './App.css'
 
 function App() {
-  const [page, setPage] = useState('login')
-  const {
-    token,
-    currentUser,
-    loading,
-    isAuthenticated,
-    handleAuthSuccess,
-    handleLogout: logout,
-  } = useAuthSession()
+  const [user, setUser] = useState(() => {
+    const raw = localStorage.getItem('user-info')
+    return raw ? JSON.parse(raw) : null
+  })
 
-  const handleLogout = async () => {
-    await logout()
-    setPage('login')
+  useEffect(() => {
+    if (user) localStorage.setItem('user-info', JSON.stringify(user))
+    else localStorage.removeItem('user-info')
+  }, [user])
+
+  const handleLogout = () => {
+    localStorage.removeItem('user-info')
+    localStorage.removeItem('auth_token')
+    setUser(null)
   }
 
-  if (loading) {
-    return <div className="app-shell"><p>Loading...</p></div>
-  }
-
-  if (isAuthenticated) {
-    return (
-      <PostsPage
-        token={token}
-        currentUser={currentUser}
-        onLogout={handleLogout}
-      />
-    )
-  }
-
-  if (page === 'login') {
-    return (
-      <LoginPage
-        onLoginSuccess={handleAuthSuccess}
-        onSwitchToRegister={() => setPage('register')}
-      />
-    )
-  }
+  const token = localStorage.getItem('auth_token')
 
   return (
-    <RegisterPage
-      onRegisterSuccess={handleAuthSuccess}
-      onSwitchToLogin={() => setPage('login')}
-    />
+    <div className="App">
+      <BrowserRouter>
+        <Routes>
+          <Route
+            path="/"
+            element={user ? <PostsPage token={token} currentUser={user} onLogout={handleLogout} /> : <Navigate to="/login" replace />}
+          />
+          <Route path="/login" element={<LoginPage setUser={setUser} />} />
+          <Route path="/register" element={<RegisterPage setUser={setUser} />} />
+          <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace />} />
+        </Routes>
+      </BrowserRouter>
+    </div>
   )
 }
 

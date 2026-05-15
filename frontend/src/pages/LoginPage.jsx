@@ -1,16 +1,25 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { apiRequest, getErrorMessage } from '../services/api'
 
-const initialLoginForm = {
-  email: '',
-  password: '',
+const initialLoginForm = { email: '', password: '' }
+const linkButtonStyles = {
+  background: 'none',
+  border: 'none',
+  color: '#204038',
+  cursor: 'pointer',
+  textDecoration: 'underline',
+  padding: 0,
+  font: 'inherit',
 }
 
-export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
+export default function LoginPage({ setUser, onSwitchToRegister }) {
   const [loginForm, setLoginForm] = useState(initialLoginForm)
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const navigate = useNavigate()
 
   const handleLogin = async (event) => {
     event.preventDefault()
@@ -22,12 +31,19 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
       const response = await apiRequest('/login', 'POST', loginForm)
       setLoginForm(initialLoginForm)
       setSuccessMessage('Login successful.')
-      onLoginSuccess(response.token, response.user)
-    } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      localStorage.setItem('user-info', JSON.stringify(response.user))
+      localStorage.setItem('auth_token', response.token)
+      setUser(response.user)
+      navigate('/', { replace: true })
+    } catch (err) {
+      setError(getErrorMessage(err))
     } finally {
       setLoading(false)
     }
+  }
+
+  const updateField = (field, value) => {
+    setLoginForm({ ...loginForm, [field]: value })
   }
 
   return (
@@ -36,8 +52,8 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
         <h1>Blog Website</h1>
       </header>
 
-      {error ? <p className="notice error">{error}</p> : null}
-      {successMessage ? <p className="notice success">{successMessage}</p> : null}
+      {error && <p className="notice error">{error}</p>}
+      {successMessage && <p className="notice success">{successMessage}</p>}
 
       <section className="card auth-card">
         <form className="form-grid" onSubmit={handleLogin}>
@@ -46,14 +62,14 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
             type="email"
             placeholder="Email"
             value={loginForm.email}
-            onChange={(event) => setLoginForm({ ...loginForm, email: event.target.value })}
+            onChange={(e) => updateField('email', e.target.value)}
             required
           />
           <input
             type="password"
             placeholder="Password"
             value={loginForm.password}
-            onChange={(event) => setLoginForm({ ...loginForm, password: event.target.value })}
+            onChange={(e) => updateField('password', e.target.value)}
             required
           />
           <button type="submit" disabled={loading}>
@@ -61,20 +77,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
           </button>
           <p style={{ textAlign: 'center', margin: '16px 0 0 0' }}>
             Don't have an account?{' '}
-            <button
-              type="button"
-              className="link-button"
-              onClick={onSwitchToRegister}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#204038',
-                cursor: 'pointer',
-                textDecoration: 'underline',
-                padding: 0,
-                font: 'inherit',
-              }}
-            >
+            <button type="button" onClick={() => navigate('/register')} style={linkButtonStyles}>
               Register
             </button>
           </p>

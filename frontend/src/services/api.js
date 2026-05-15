@@ -1,62 +1,48 @@
+import axios from 'axios'
+
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'
 
-export async function apiRequest(path, method, data, token, isFormData = false) {
-  const headers = {
-    Accept: 'application/json',
-  }
+const api = axios.create({
+  baseURL: API_BASE,
+  headers: { Accept: 'application/json' },
+})
 
-  if (!isFormData) {
-    headers['Content-Type'] = 'application/json'
-  }
+export async function apiRequest(path, method = 'GET', data = null, token = null, isFormData = false) {
+  const auth = token || localStorage.getItem('auth_token')
+  const headers = {}
+  if (auth) headers['Authorization'] = `Bearer ${auth}`
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
-  }
-
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
+  const config = {
+    url: path,
+    method: (method || 'GET').toLowerCase(),
     headers,
-    body: data
-      ? isFormData
-        ? data
-        : JSON.stringify(data)
-      : null,
-  })
-
-  let responseData
-
-  try {
-    responseData = await response.json()
-  } catch {
-    responseData = {}
   }
 
-  if (!response.ok) {
-    const requestError = new Error('Request failed')
-    requestError.data = responseData
-    throw requestError
-  }
-
-  return responseData
-}
-
-export function getErrorMessage(error) {
-  if (!error?.data) {
-    return 'Something went wrong. Please try again.'
-  }
-
-  if (error.data.message) {
-    return error.data.message
-  }
-
-  if (error.data.errors) {
-    const firstGroup = Object.values(error.data.errors)[0]
-    if (Array.isArray(firstGroup) && firstGroup.length > 0) {
-      return firstGroup[0]
+  if (data) {
+    if (data instanceof FormData || isFormData) {
+      config.data = data
+    } else {
+      config.data = data
+      config.headers['Content-Type'] = 'application/json'
     }
   }
 
-  return 'Request failed. Please verify your inputs.'
+  try {
+    const res = await api.request(config)
+    return res.data
+  } catch (err) {
+    if (err.response && err.response.data) {
+      const e = new Error(err.response.data.message || 'Request failed')
+      e.data = err.response.data
+      throw e
+    }
+    throw err
+  }
+}
+
+export function getErrorMessage(error) {
+  if (error?.message) return error.message
+  return 'Something went wrong. Please try again.'
 }
 
 export function getBackendOrigin() {

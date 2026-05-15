@@ -1,129 +1,104 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiRequest, getErrorMessage, getBackendOrigin } from '../services/api'
 
-const initialPostForm = {
-  text: '',
-  image: null,
-}
-
 export default function PostsPage({ token, currentUser, onLogout }) {
-  const [postForm, setPostForm] = useState(initialPostForm)
-  const [editingPostId, setEditingPostId] = useState(null)
-  const [editingData, setEditingData] = useState({ text: '', image: null })
   const [posts, setPosts] = useState([])
+  const [postText, setPostText] = useState('')
+  const [postImage, setPostImage] = useState(null)
+  const [editId, setEditId] = useState(null)
+  const [editText, setEditText] = useState('')
+  const [editImage, setEditImage] = useState(null)
   const [error, setError] = useState('')
-  const [successMessage, setSuccessMessage] = useState('')
+  const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
 
   const backendOrigin = useMemo(() => getBackendOrigin(), [])
 
-  const fetchPosts = useCallback(() => {
-    return apiRequest('/posts', 'GET', null, token)
+  useEffect(() => {
+    loadPosts()
   }, [token])
 
-  const refreshPosts = useCallback(async () => {
-    const postList = await fetchPosts()
-    setPosts(postList)
-  }, [fetchPosts])
-
-  useEffect(() => {
-    const loadPosts = async () => {
-      try {
-        const postList = await fetchPosts()
-        setPosts(postList)
-      } catch (requestError) {
-        setError(getErrorMessage(requestError))
-      }
+  const loadPosts = async () => {
+    try {
+      const data = await apiRequest('/posts', 'GET', null, token)
+      setPosts(data)
+    } catch (err) {
+      setError(getErrorMessage(err))
     }
+  }
 
-    loadPosts()
-  }, [fetchPosts])
+  const createPost = async (e) => {
+    e.preventDefault()
+    if (!postText.trim() || !postImage) return
 
-  const handleCreatePost = async (event) => {
-    event.preventDefault()
     setLoading(true)
-    setError('')
-    setSuccessMessage('')
-
     try {
       const formData = new FormData()
-      formData.append('text', postForm.text)
-      formData.append('image', postForm.image)
-
+      formData.append('text', postText)
+      formData.append('image', postImage)
       await apiRequest('/posts', 'POST', formData, token, true)
-      setPostForm(initialPostForm)
-      await refreshPosts()
-      setSuccessMessage('Post created.')
-    } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      setPostText('')
+      setPostImage(null)
+      setSuccess('Post created!')
+      setError('')
+      loadPosts()
+    } catch (err) {
+      setError(getErrorMessage(err))
+      setSuccess('')
     } finally {
       setLoading(false)
     }
   }
 
-  const startEditing = (post) => {
-    setEditingPostId(post.id)
-    setEditingData({ text: post.text, image: null })
-    setError('')
-    setSuccessMessage('')
+  const startEdit = (post) => {
+    setEditId(post.id)
+    setEditText(post.text)
+    setEditImage(null)
   }
 
-  const cancelEditing = () => {
-    setEditingPostId(null)
-    setEditingData({ text: '', image: null })
-  }
+  const updatePost = async (e) => {
+    e.preventDefault()
+    if (!editText.trim()) return
 
-  const handleUpdatePost = async (event, postId) => {
-    event.preventDefault()
     setLoading(true)
-    setError('')
-    setSuccessMessage('')
-
     try {
       const formData = new FormData()
-      formData.append('text', editingData.text)
-      if (editingData.image) {
-        formData.append('image', editingData.image)
+      formData.append('text', editText)
+      if (editImage) {
+        formData.append('image', editImage)
       }
       formData.append('_method', 'PUT')
-
-      await apiRequest(`/posts/${postId}`, 'POST', formData, token, true)
-      await refreshPosts()
-      cancelEditing()
-      setSuccessMessage('Post updated.')
-    } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      await apiRequest('/posts/' + editId, 'POST', formData, token, true)
+      setEditId(null)
+      setSuccess('Post updated!')
+      setError('')
+      loadPosts()
+    } catch (err) {
+      setError(getErrorMessage(err))
+      setSuccess('')
     } finally {
       setLoading(false)
     }
   }
 
-  const handleDeletePost = async (postId) => {
+  const deletePost = async (id) => {
     setLoading(true)
-    setError('')
-    setSuccessMessage('')
-
     try {
-      await apiRequest(`/posts/${postId}`, 'DELETE', null, token)
-      await refreshPosts()
-      setSuccessMessage('Post deleted.')
-    } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      await apiRequest('/posts/' + id, 'DELETE', null, token)
+      setSuccess('Post deleted!')
+      setError('')
+      loadPosts()
+    } catch (err) {
+      setError(getErrorMessage(err))
+      setSuccess('')
     } finally {
       setLoading(false)
     }
   }
 
-  const resolveImageUrl = (imageUrl) => {
-    if (!imageUrl) {
-      return ''
-    }
-
-    if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
-      return imageUrl
-    }
-
-    return `${backendOrigin}${imageUrl}`
+  const getImageUrl = (imageUrl) => {
+    if (!imageUrl || imageUrl.startsWith('http')) return imageUrl
+    return backendOrigin + imageUrl
   }
 
   return (
@@ -132,9 +107,10 @@ export default function PostsPage({ token, currentUser, onLogout }) {
         <h1>Blog Website</h1>
       </header>
 
-      {error ? <p className="notice error">{error}</p> : null}
-      {successMessage ? <p className="notice success">{successMessage}</p> : null}
+      {error && <p className="notice error">{error}</p>}
+      {success && <p className="notice success">{success}</p>}
 
+      {/* User Info */}
       <section className="card session-card">
         <div>
           <p className="label">Signed in as</p>
@@ -146,21 +122,20 @@ export default function PostsPage({ token, currentUser, onLogout }) {
         </button>
       </section>
 
+      {/* Create Post */}
       <section className="card">
         <h3>Create Post</h3>
-        <form className="form-grid" onSubmit={handleCreatePost}>
+        <form className="form-grid" onSubmit={createPost}>
           <textarea
             placeholder="Write your post text"
-            value={postForm.text}
-            onChange={(event) => setPostForm({ ...postForm, text: event.target.value })}
+            value={postText}
+            onChange={(e) => setPostText(e.target.value)}
             required
           />
           <input
             type="file"
             accept="image/*"
-            onChange={(event) =>
-              setPostForm({ ...postForm, image: event.target.files?.[0] || null })
-            }
+            onChange={(e) => setPostImage(e.target.files?.[0] || null)}
             required
           />
           <button type="submit" disabled={loading}>
@@ -169,6 +144,7 @@ export default function PostsPage({ token, currentUser, onLogout }) {
         </form>
       </section>
 
+      {/* Posts List */}
       <section className="card">
         <h3>Your Posts</h3>
         {posts.length === 0 ? (
@@ -177,27 +153,17 @@ export default function PostsPage({ token, currentUser, onLogout }) {
           <div className="post-list">
             {posts.map((post) => (
               <article key={post.id} className="post-item">
-                {editingPostId === post.id ? (
-                  <form
-                    className="form-grid"
-                    onSubmit={(event) => handleUpdatePost(event, post.id)}
-                  >
+                {editId === post.id ? (
+                  <form className="form-grid" onSubmit={updatePost}>
                     <textarea
-                      value={editingData.text}
-                      onChange={(event) =>
-                        setEditingData({ ...editingData, text: event.target.value })
-                      }
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
                       required
                     />
                     <input
                       type="file"
                       accept="image/*"
-                      onChange={(event) =>
-                        setEditingData({
-                          ...editingData,
-                          image: event.target.files?.[0] || null,
-                        })
-                      }
+                      onChange={(e) => setEditImage(e.target.files?.[0] || null)}
                     />
                     <div className="button-row">
                       <button type="submit" disabled={loading}>
@@ -206,7 +172,7 @@ export default function PostsPage({ token, currentUser, onLogout }) {
                       <button
                         type="button"
                         className="outline"
-                        onClick={cancelEditing}
+                        onClick={() => setEditId(null)}
                       >
                         Cancel
                       </button>
@@ -217,17 +183,17 @@ export default function PostsPage({ token, currentUser, onLogout }) {
                     <p className="post-text">{post.text}</p>
                     <img
                       className="post-image"
-                      src={resolveImageUrl(post.image_url)}
-                      alt="Post visual"
+                      src={getImageUrl(post.image_url)}
+                      alt="Post"
                     />
                     <div className="button-row">
-                      <button type="button" onClick={() => startEditing(post)}>
+                      <button type="button" onClick={() => startEdit(post)}>
                         Edit
                       </button>
                       <button
                         type="button"
                         className="danger"
-                        onClick={() => handleDeletePost(post.id)}
+                        onClick={() => deletePost(post.id)}
                       >
                         Delete
                       </button>

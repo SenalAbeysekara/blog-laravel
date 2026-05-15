@@ -1,18 +1,25 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { apiRequest, getErrorMessage } from '../services/api'
 
-const initialRegisterForm = {
-  name: '',
-  email: '',
-  password: '',
-  password_confirmation: '',
+const initialRegisterForm = { name: '', email: '', password: '', password_confirmation: '' }
+const linkButtonStyles = {
+  background: 'none',
+  border: 'none',
+  color: '#204038',
+  cursor: 'pointer',
+  textDecoration: 'underline',
+  padding: 0,
+  font: 'inherit',
 }
 
-export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
+export default function RegisterPage({ setUser, onSwitchToLogin }) {
   const [registerForm, setRegisterForm] = useState(initialRegisterForm)
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const navigate = useNavigate()
 
   const handleRegister = async (event) => {
     event.preventDefault()
@@ -24,12 +31,19 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
       const response = await apiRequest('/register', 'POST', registerForm)
       setRegisterForm(initialRegisterForm)
       setSuccessMessage('Registration successful.')
-      onRegisterSuccess(response.token, response.user)
-    } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      localStorage.setItem('user-info', JSON.stringify(response.user))
+      localStorage.setItem('auth_token', response.token)
+      setUser(response.user)
+      navigate('/', { replace: true })
+    } catch (err) {
+      setError(getErrorMessage(err))
     } finally {
       setLoading(false)
     }
+  }
+
+  const updateField = (field, value) => {
+    setRegisterForm({ ...registerForm, [field]: value })
   }
 
   return (
@@ -38,8 +52,8 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
         <h1>Blog Website</h1>
       </header>
 
-      {error ? <p className="notice error">{error}</p> : null}
-      {successMessage ? <p className="notice success">{successMessage}</p> : null}
+      {error && <p className="notice error">{error}</p>}
+      {successMessage && <p className="notice success">{successMessage}</p>}
 
       <section className="card auth-card">
         <form className="form-grid" onSubmit={handleRegister}>
@@ -48,39 +62,28 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
             type="text"
             placeholder="Name"
             value={registerForm.name}
-            onChange={(event) =>
-              setRegisterForm({ ...registerForm, name: event.target.value })
-            }
+            onChange={(e) => updateField('name', e.target.value)}
             required
           />
           <input
             type="email"
             placeholder="Email"
             value={registerForm.email}
-            onChange={(event) =>
-              setRegisterForm({ ...registerForm, email: event.target.value })
-            }
+            onChange={(e) => updateField('email', e.target.value)}
             required
           />
           <input
             type="password"
             placeholder="Password"
             value={registerForm.password}
-            onChange={(event) =>
-              setRegisterForm({ ...registerForm, password: event.target.value })
-            }
+            onChange={(e) => updateField('password', e.target.value)}
             required
           />
           <input
             type="password"
             placeholder="Confirm Password"
             value={registerForm.password_confirmation}
-            onChange={(event) =>
-              setRegisterForm({
-                ...registerForm,
-                password_confirmation: event.target.value,
-              })
-            }
+            onChange={(e) => updateField('password_confirmation', e.target.value)}
             required
           />
           <button type="submit" disabled={loading}>
@@ -88,21 +91,8 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
           </button>
           <p style={{ textAlign: 'center', margin: '16px 0 0 0' }}>
             Already have an account?{' '}
-            <button
-              type="button"
-              className="link-button"
-              onClick={onSwitchToLogin}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#204038',
-                cursor: 'pointer',
-                textDecoration: 'underline',
-                padding: 0,
-                font: 'inherit',
-              }}
-            >
-              Sign in 
+            <button type="button" onClick={() => navigate('/login')} style={linkButtonStyles}>
+              Sign in
             </button>
           </p>
         </form>
