@@ -1,0 +1,22 @@
+﻿@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,500&display=swap');
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: #21231c;
+  font-family: 'Space Grotesk', sans-serif;
+  background:
+    radial-gradient(circle at 12% 12%, rgba(255, 255, 255, 0.65), transparent 38%),
+    radial-gradient(circle at 88% 84%, rgba(255, 227, 182, 0.58), transparent 34%),
+    linear-gradient(165deg, #f4efe3 0%, #d9e4d4 52%, #f0f4f7 100%);
+}
+
+h1,
+h2,
+h3 {
+  font-family: 'Source Serif 4', serif;
+}
